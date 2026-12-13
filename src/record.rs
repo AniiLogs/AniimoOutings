@@ -5,6 +5,7 @@
 //! The site names the items, Aniimo, place and trip from these (its reference is made from the game's own data and
 //! icons), so a better reference later names old records too.
 
+use crate::digits::Digits;
 use crate::ocr::Ocr;
 use crate::screen::{self, Layout};
 use alogs_pil::Image;
@@ -53,8 +54,26 @@ pub fn read_counts(o: &Ocr, img: &Image, boxes: &[(usize, usize, usize, usize)])
             full.push(c);
         }
     }
-    let first = full.into_iter().next().unwrap_or_else(|| vec![None; n]);
-    (texts.join(" | "), first)
+    if let Some(first) = full.into_iter().next() {
+        return (texts.join(" | "), first);
+    }
+    // no reading of the whole row: each card alone, its count twice ("5+5"), a line OCR finds more often than one digit
+    let mut each = Vec::with_capacity(n);
+    for b in boxes {
+        let mut got = None;
+        for height in [60.0, 40.0, 100.0, 80.0] {
+            let t = o.read_line(img, &[*b, *b], height);
+            if let [Some(a), Some(c)] = counts(&t, 2)[..]
+                && a == c
+            {
+                texts.push(t);
+                got = Some(a);
+                break;
+            }
+        }
+        each.push(got);
+    }
+    (texts.join(" | "), each)
 }
 
 /// Is this the title "Trip Rewards" (letters only, case and spaces ignored)?
@@ -70,17 +89,38 @@ pub struct Read {
 }
 
 /// Reads the screen whose `layout` was found. `plugin_version`: plugin.json's.
-pub fn read(img: &Image, l: &Layout, ocr: Option<&Ocr>, plugin_version: &str) -> Read {
+pub fn read(img: &Image, l: &Layout, ocr: Option<&Ocr>, digits: &mut Digits, plugin_version: &str) -> Read {
     let text = |b, light| ocr.map(|o| o.read(img, b, light)).unwrap_or_default();
     let title = text(screen::title_box(img), true);
     let place = text(screen::place_box(img), true);
     let trip = text(screen::trip_box(img), true);
+    // the counts: OCR first; what it read teaches the digits' look, which then reads what it didn't
+    let boxes: Vec<Vec<_>> = l.rows.iter().map(|r| r.cards.iter().map(|c| screen::count_box(img, c)).collect()).collect();
+    let mut read: Vec<(String, Vec<Option<u32>>)> =
+        boxes.iter().map(|b| ocr.map(|o| read_counts(o, img, b)).unwrap_or_else(|| (String::new(), vec![None; b.len()]))).collect();
+    for (b, (_, n)) in boxes.iter().zip(&read) {
+        for (bb, c) in b.iter().zip(n) {
+            if let Some(c) = c {
+                digits.learn(img, *bb, *c);
+            }
+        }
+    }
+    for (b, (line, n)) in boxes.iter().zip(read.iter_mut()) {
+        for (bb, c) in b.iter().zip(n.iter_mut()) {
+            if c.is_none() {
+                *c = digits.read(img, *bb);
+                if c.is_some() {
+                    line.push_str(" (by look)");
+                }
+            }
+        }
+    }
+    digits.save();
     let rows: Vec<Value> = l
         .rows
         .iter()
-        .map(|r| {
-            let boxes: Vec<_> = r.cards.iter().map(|c| screen::count_box(img, c)).collect();
-            let (line, n) = ocr.map(|o| read_counts(o, img, &boxes)).unwrap_or_else(|| (String::new(), vec![None; boxes.len()]));
+        .zip(read)
+        .map(|(r, (line, n))| {
             json!({
                 "portrait": hex(&r.portrait_fp),
                 "badges": r.badges,

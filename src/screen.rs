@@ -302,7 +302,9 @@ fn count_badges(img: &Image, g: &Geo, top_ref: f64) -> usize {
         None
     };
     let (Some(l), Some(r)) = (edge(-1), edge(1)) else { return 0 };
-    let width = (l + r) as f64 / g.u;
+    // the badges sit centred under the portrait: the farther edge counts for both sides, as a pale badge (a beige disc)
+    // at one end can pass for the background
+    let width = 2.0 * l.max(r) as f64 / g.u;
     ((width - 2.0) / 30.5).round().max(0.0) as usize
 }
 

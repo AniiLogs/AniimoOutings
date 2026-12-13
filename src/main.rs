@@ -15,6 +15,7 @@
 //! Also: `aniimo-outings.exe --read <picture.png>` prints what it reads of a saved screen (for testing), and
 //! `--send <picture.png>` sends it as if the game showed it.
 
+mod digits;
 mod ocr;
 mod record;
 mod screen;
@@ -43,6 +44,7 @@ fn main() {
         log.line("Windows OCR isn't available: places, trips and counts won't be read");
     }
     let sender = send::Sender::new(&data, log.clone());
+    let mut digits = digits::Digits::load(Some(&data));
 
     let started = now_ms();
     let mut probe = SharedCapture::new(0);
@@ -79,7 +81,7 @@ fn main() {
                     gone_since = None;
                     status.capture = "Trip Rewards on screen".into();
                     if let Some(l) = screen::layout(&img) {
-                        let read = record::read(&img, &l, ocr.as_ref(), VERSION);
+                        let read = record::read(&img, &l, ocr.as_ref(), &mut digits, VERSION);
                         let english = ocr.as_ref().is_some_and(|o| o.language.starts_with("en"));
                         // with English OCR, the title must say so (the buttons and cards alone could be another screen)
                         if !english || record::is_title(&read.title) {
@@ -187,7 +189,7 @@ fn run_tool(what: &str, file: &Path, data: &Path) -> i32 {
         return 1;
     };
     let ocr = ocr::Ocr::new();
-    let read = record::read(&img, &l, ocr.as_ref(), VERSION);
+    let read = record::read(&img, &l, ocr.as_ref(), &mut digits::Digits::load(None), VERSION);
     println!("{}", serde_json::to_string_pretty(&read.record).unwrap());
     if what == "--send" {
         let sender = send::Sender::new(data, Log::new(data));

@@ -64,8 +64,8 @@ fn post(record: &str, picture: &[u8]) -> Result<Value, (String, bool)> {
         }
         Err(ureq::Error::Status(code, r)) => {
             let text = r.into_string().unwrap_or_default();
-            // a refusal of the record itself won't change by trying again; too many, busy or down will
-            let again = code == 429 || code >= 500;
+            // a refusal of the record itself won't change by trying again; too many, busy, down or not there yet will
+            let again = code == 404 || code == 429 || code >= 500;
             Err((format!("HTTP {code}: {}", text.chars().take(200).collect::<String>()), again))
         }
         Err(e) => Err((e.to_string(), true)),
