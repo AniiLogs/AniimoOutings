@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Aniimo Outings</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <h1>Aniimo Outings</h1>
+  <p>
+    When your Aniimo come back from an Outing, the game shows <b>Trip Rewards</b>: each Aniimo and what it brought back.
+    This plug-in reads that screen once per trip, quietly, and sends it to AniiLogs, so everyone's trips add up to charts
+    of what each RV Park and trip length gives. Nothing shows over the game.
+  </p>
+
+  <h2>What is sent, and where</h2>
+  <ul>
+    <li>To <b>aniilogs.app</b>, with no sign-in: the place, the trip ("Camping: 20h 0m"), each Aniimo's portrait and
+      skill badges, and each reward card's colour, picture and count, as read from the screen.</li>
+    <li>A picture of the Trip Rewards screen alone: everything around it (the world behind, name tags, other windows)
+      is blacked out first.</li>
+    <li>Never your name, UID, Discord sign-in or anything else about you or other players. AniiLogs keeps only a
+      scrambled form of your network address, to stop floods and to keep a screen sent twice once.</li>
+  </ul>
+  <p>Turn the switch off in the sidebar and nothing is read or sent.</p>
+
+  <div class="card">
+    <dl>
+      <dt>Program</dt><dd><span class="dot" data-dot></span><span data-running>…</span></dd>
+      <dt>Version</dt><dd data-version>…</dd>
+      <dt>Screen</dt><dd data-capture>…</dd>
+      <dt>Last trip</dt><dd data-last>…</dd>
+      <dt>Sent</dt><dd data-sent>…</dd>
+    </dl>
+  </div>
+  <p class="note" data-error></p>
+
+  <script src="alogs.js"></script>
+  <script>
+    "use strict";
+    const $ = (s) => document.querySelector(s);
+
+    function show(state) {
+      const status = state.status;
+      $("[data-dot]").classList.toggle("on", !!status);
+      $("[data-running]").textContent = status ? "running" : (state.running ? "starting…" : "not running (it runs while the game does)");
+      $("[data-version]").textContent = state.version;
+      $("[data-capture]").textContent = status ? status.capture || "–" : "–";
+      const last = status && status.last;
+      $("[data-last]").textContent = last
+        ? `${last.place || "?"}, ${last.trip || "?"}: ${last.aniimo} Aniimo, ${last.cards} rewards (${new Date(last.time).toLocaleTimeString()})`
+        : "none yet since the game started";
+      const s = status && status.sending;
+      $("[data-sent]").textContent = !s ? "–"
+        : `${s.sent} this session${s.waiting ? `, ${s.waiting} waiting to go` : ""}${s.last_error ? `. Last problem: ${s.last_error}` : ""}`;
+    }
+
+    async function refresh() {
+      try {
+        show(await alogs.state());
+        $("[data-error]").textContent = "";
+      } catch (e) {
+        $("[data-error]").textContent = String(e.message || e);
+      }
+    }
+
+    refresh();
+    setInterval(refresh, 2000);
+  </script>
+</body>
+</html>
