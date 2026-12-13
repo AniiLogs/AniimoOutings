@@ -1,0 +1,143 @@
+//! What is sent for one Trip Rewards screen: the words and numbers read, each card's colour and art fingerprint, each
+//! Aniimo's portrait fingerprint, and the picture of the screen with everything that isn't the screen's own left out
+//! (no name tags, no world behind it). Nothing about the player: no name, no UID, no account.
+//!
+//! The site names the items, Aniimo, place and trip from these (its reference is made from the game's own data and
+//! icons), so a better reference later names old records too.
+
+use crate::ocr::Ocr;
+use crate::screen::{self, Layout};
+use alogs_pil::Image;
+use serde_json::{Value, json};
+
+fn hex(b: &[u8]) -> String {
+    b.iter().map(|x| format!("{x:02x}")).collect()
+}
+
+/// "5 3 1 5" -> [5, 3, 1, 5] when it has as many numbers as there are cards; otherwise None for each (the site keeps
+/// the text). OCR's usual slips with these digits are put right first: l, I, | read for 1; O for 0; S for 5.
+pub fn counts(text: &str, n: usize) -> Vec<Option<u32>> {
+    let fixed: String = text
+        .chars()
+        .map(|c| match c {
+            'l' | 'I' | '|' | 'i' | '!' => '1',
+            'O' | 'o' => '0',
+            'S' | 's' => '5',
+            'B' => '8',
+            'Z' | 'z' => '2',
+            c => c,
+        })
+        .collect();
+    let nums: Vec<u32> = fixed.split(|c: char| !c.is_ascii_digit()).filter(|s| !s.is_empty()).filter_map(|s| s.parse().ok()).collect();
+    if nums.len() == n { nums.into_iter().map(Some).collect() } else { vec![None; n] }
+}
+
+/// The cards' counts in a row. Windows OCR finds a short line of digits at some sizes and not others, so the line is read
+/// at several text heights: the first two readings with a number per card that agree win (one reading alone when no
+/// other has as many numbers). Returns the texts read and the counts.
+pub fn read_counts(o: &Ocr, img: &Image, boxes: &[(usize, usize, usize, usize)]) -> (String, Vec<Option<u32>>) {
+    let n = boxes.len();
+    let mut texts = Vec::new();
+    let mut full: Vec<Vec<Option<u32>>> = Vec::new();
+    for height in [60.0, 40.0, 100.0, 50.0, 80.0, 70.0, 120.0] {
+        let t = o.read_line(img, boxes, height);
+        if t.is_empty() {
+            continue;
+        }
+        let c = counts(&t, n);
+        texts.push(t);
+        if c.iter().all(Option::is_some) {
+            if full.contains(&c) {
+                return (texts.join(" | "), c);
+            }
+            full.push(c);
+        }
+    }
+    let first = full.into_iter().next().unwrap_or_else(|| vec![None; n]);
+    (texts.join(" | "), first)
+}
+
+/// Is this the title "Trip Rewards" (letters only, case and spaces ignored)?
+pub fn is_title(text: &str) -> bool {
+    let t: String = text.chars().filter(|c| c.is_alphabetic()).flat_map(char::to_lowercase).collect();
+    t.contains("tripreward")
+}
+
+pub struct Read {
+    pub title: String,
+    pub record: Value,
+    pub picture: Image,
+}
+
+/// Reads the screen whose `layout` was found. `plugin_version`: plugin.json's.
+pub fn read(img: &Image, l: &Layout, ocr: Option<&Ocr>, plugin_version: &str) -> Read {
+    let text = |b, light| ocr.map(|o| o.read(img, b, light)).unwrap_or_default();
+    let title = text(screen::title_box(img), true);
+    let place = text(screen::place_box(img), true);
+    let trip = text(screen::trip_box(img), true);
+    let rows: Vec<Value> = l
+        .rows
+        .iter()
+        .map(|r| {
+            let boxes: Vec<_> = r.cards.iter().map(|c| screen::count_box(img, c)).collect();
+            let (line, n) = ocr.map(|o| read_counts(o, img, &boxes)).unwrap_or_else(|| (String::new(), vec![None; boxes.len()]));
+            json!({
+                "portrait": hex(&r.portrait_fp),
+                "badges": r.badges,
+                "counts_text": line,
+                "cards": r.cards.iter().zip(n).map(|(c, n)| json!({
+                    "count": n,
+                    "colour": c.colour,
+                    "rgb": c.rgb,
+                    "art": hex(&c.fp),
+                })).collect::<Vec<_>>(),
+            })
+        })
+        .collect();
+    let record = json!({
+        "v": 1,
+        "plugin": plugin_version,
+        "screen": [img.width, img.height],
+        "ocr": ocr.map(|o| o.language.clone()),
+        "title": title,
+        "place": place,
+        "trip": trip,
+        "size": screen::SIZE,
+        "rows": rows,
+    });
+    let picture = screen::masked(img, &screen::own_parts(img, l));
+    Read { title, record, picture }
+}
+
+/// What makes two reads the same screen: the place, the trip, and each card's colour and count. Made into a key so a
+/// screen open for a while is sent once.
+pub fn same_key(record: &Value) -> String {
+    let mut k = format!("{}|{}", record["place"].as_str().unwrap_or(""), record["trip"].as_str().unwrap_or(""));
+    for r in record["rows"].as_array().into_iter().flatten() {
+        k.push('|');
+        for c in r["cards"].as_array().into_iter().flatten() {
+            k.push_str(&format!("{}{},", c["colour"].as_str().unwrap_or("?"), c["count"]));
+        }
+    }
+    k
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn counts_read() {
+        assert_eq!(counts("5 3 1 5", 4), vec![Some(5), Some(3), Some(1), Some(5)]);
+        assert_eq!(counts("5 3 l 5", 4), vec![Some(5), Some(3), Some(1), Some(5)]);
+        assert_eq!(counts("5 3", 4), vec![None; 4]);
+        assert_eq!(counts("12 S", 2), vec![Some(12), Some(5)]);
+    }
+
+    #[test]
+    fn title() {
+        assert!(is_title("Trip Rewards"));
+        assert!(is_title("Trip  Rewards "));
+        assert!(!is_title("Rewards"));
+    }
+}

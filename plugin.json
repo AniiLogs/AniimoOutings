@@ -1,0 +1,17 @@
+{
+  "id": "aniimo-outings",
+  "name": "Aniimo Outings",
+  "version": "0.1.0",
+  "icon": null,
+  "page": "page/index.html",
+  "settings": null,
+  "needs": ["capture"],
+  "notices": {},
+  "min_alogs": "0.1.40",
+  "updates": "approved",
+  "exe": "aniimo-outings.exe",
+  "args": [],
+  "default": true,
+  "opt_in": false,
+  "about": "Records what your Aniimo bring back from Outings (the Trip Rewards screen) and sends it to AniiLogs for drop charts."
+}
