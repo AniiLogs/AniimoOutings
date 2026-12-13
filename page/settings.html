@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Aniimo Outings settings</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="card">
+    <label><input type="checkbox" id="notices" checked> Show a notice when a trip is sent</label>
+    <p class="note">Over the game, once per Trip Rewards screen: the place, the trip and how many rewards were sent, or
+      why it couldn't be sent.</p>
+    <p class="note" data-saved></p>
+  </div>
+
+  <script src="alogs.js"></script>
+  <script>
+    "use strict";
+    const notices = document.getElementById("notices");
+    const note = document.querySelector("[data-saved]");
+
+    function fill(settings) {
+      notices.checked = (settings || {}).notices !== false;
+    }
+
+    notices.addEventListener("change", async () => {
+      try {
+        fill(await alogs.save({ notices: notices.checked }));
+        note.textContent = "Saved.";
+      } catch (e) {
+        note.textContent = String(e.message || e);
+      }
+    });
+
+    alogs.state().then((state) => fill(state.settings), (e) => { note.textContent = String(e.message || e); });
+  </script>
+</body>
+</html>

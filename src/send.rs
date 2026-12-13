@@ -6,7 +6,7 @@
 //! log line; at most 200 wait, the oldest going first.
 //! `ALOGS_OUTINGS_URL` points it elsewhere (a local copy of the site's API, for testing).
 
-use crate::Log;
+use crate::{Log, notice};
 use alogs_pil::{Image, Mode};
 use serde_json::{Value, json};
 use std::fs;
@@ -72,6 +72,39 @@ fn post(record: &str, picture: &[u8]) -> Result<Value, (String, bool)> {
     }
 }
 
+/// The sent notice's line: "RV Park: Sunset Shoals · Camping · 13 rewards", from the site's answer (its names), else
+/// from what was read.
+fn sent_detail(record: &str, answer: &Value) -> String {
+    let read: Value = serde_json::from_str(record).unwrap_or(Value::Null);
+    let text = |a: &Value, r: &Value| a.as_str().filter(|s| !s.is_empty()).or(r.as_str()).unwrap_or("").to_string();
+    let place = text(&answer["place"], &read["place"]);
+    let trip = text(&answer["trip"], &read["trip"]);
+    let cards = answer["cards"].as_u64().unwrap_or_else(|| {
+        read["rows"].as_array().map_or(0, |rows| rows.iter().map(|r| r["cards"].as_array().map_or(0, Vec::len) as u64).sum())
+    });
+    [place, trip, format!("{cards} rewards")].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ")
+}
+
+/// A problem, short enough for a notice: the HTTP status and the site's own words when it gave them.
+fn short(why: &str) -> String {
+    let words = why
+        .split_once(": ")
+        .and_then(|(head, rest)| serde_json::from_str::<Value>(rest).ok().and_then(|v| v["error"].as_str().map(|e| format!("{head}: {e}"))))
+        .unwrap_or_else(|| why.to_string());
+    words.chars().take(110).collect()
+}
+
+#[cfg(test)]
+#[test]
+fn notice_lines() {
+    let record = r#"{"place":"RV Park: A","trip":"Camping: 20h 0m","rows":[{"cards":[{},{}]},{"cards":[{}]}]}"#;
+    let answer = json!({"ok": true, "place": "RV Park: A", "trip": "Camping", "cards": 3});
+    assert_eq!(sent_detail(record, &answer), "RV Park: A · Camping · 3 rewards");
+    assert_eq!(sent_detail(record, &json!({"ok": true})), "RV Park: A · Camping: 20h 0m · 3 rewards");
+    assert_eq!(short(r#"HTTP 400: {"error":"The picture is required."}"#), "HTTP 400: The picture is required.");
+    assert_eq!(short("Network Error: timed out"), "Network Error: timed out");
+}
+
 fn waiting(dir: &Path) -> Vec<PathBuf> {
     let mut files: Vec<PathBuf> = fs::read_dir(dir)
         .into_iter()
@@ -90,9 +123,11 @@ impl Sender {
         let _ = fs::create_dir_all(&dir);
         let state = Arc::new(Mutex::new(State::default()));
         let (wake, woken) = std::sync::mpsc::channel::<()>();
-        let (d, s, l) = (dir.clone(), state.clone(), log.clone());
+        let (d, s, l, data) = (dir.clone(), state.clone(), log.clone(), data.to_path_buf());
         std::thread::spawn(move || {
             let mut wait = Duration::from_secs(5);
+            // the waiting screens already told about ("not sent yet"), so that's said once each
+            let mut told: Vec<PathBuf> = Vec::new();
             loop {
                 let _ = woken.recv_timeout(wait);
                 let mut held = false;
@@ -106,6 +141,11 @@ impl Sender {
                     match post(&record, &picture) {
                         Ok(answer) => {
                             l.line(&format!("sent: {answer}"));
+                            told.retain(|f| f != &json_file);
+                            // the site already had it (sent before): nothing new to tell
+                            if answer.get("duplicate").and_then(Value::as_bool) != Some(true) {
+                                notice::show(&data, "Outing sent to AniiLogs", &sent_detail(&record, &answer), notice::GREEN);
+                            }
                             let mut st = s.lock().unwrap();
                             st.sent += 1;
                             st.last_answer = Some(answer);
@@ -116,11 +156,18 @@ impl Sender {
                         }
                         Err((why, again)) => {
                             l.line(&format!("not sent{}: {why}", if again { " (will try again)" } else { ", dropped" }));
-                            s.lock().unwrap().last_error = Some(why);
                             if again {
+                                if !told.contains(&json_file) {
+                                    told.push(json_file.clone());
+                                    notice::show(&data, "Outing not sent yet", &format!("{}: trying again later", short(&why)), notice::AMBER);
+                                }
+                                s.lock().unwrap().last_error = Some(why);
                                 held = true;
                                 break;
                             }
+                            notice::show(&data, "Outing not sent", &short(&why), notice::RED);
+                            told.retain(|f| f != &json_file);
+                            s.lock().unwrap().last_error = Some(why);
                             let _ = fs::remove_file(&json_file);
                             let _ = fs::remove_file(&jpg);
                         }
