@@ -20,6 +20,7 @@ mod digits;
 mod notice;
 mod ocr;
 mod record;
+mod saved;
 mod screen;
 mod send;
 
@@ -30,7 +31,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-const VERSION: &str = "0.1.1"; // plugin.json's
+const VERSION: &str = "0.1.2"; // plugin.json's
 
 fn main() {
     let (parent, data, tool) = args();
@@ -59,13 +60,39 @@ fn main() {
     // count reads differently in a later look
     let mut sent_shapes: Vec<String> = Vec::new();
     let mut gone_since: Option<Instant> = None;
+    // the game's outing rewards (saved.rs) as they were before the screen came up, and the screens read but held until
+    // it closes, so the game's own numbers for that trip can go with them
+    let mut saved_before: Option<saved::Rewards> = saved::rewards();
+    let mut last_saved = Instant::now();
+    let mut held: Vec<(Value, alogs_pil::Image, Instant)> = Vec::new();
 
     loop {
-        if parent.is_some_and(|pid| !process_alive(pid)) {
+        let quit = parent.is_some_and(|pid| !process_alive(pid))
+            || take_commands(&hosted).iter().any(|c| c.get("command").and_then(Value::as_str) == Some("quit"));
+        // send what's held once the screen has been closed 3 s (the game has written its numbers by then), after a
+        // minute at most, or now when quitting
+        let closed = gone_since.is_some_and(|t| t.elapsed() > Duration::from_secs(3));
+        if !held.is_empty() && (quit || closed || held.iter().any(|(_, _, t)| t.elapsed() > Duration::from_secs(60))) {
+            let after = saved::rewards();
+            for (mut record, picture, _) in held.drain(..) {
+                if let Some(after) = &after {
+                    record["game_saved"] = saved::for_record(saved_before.as_ref(), after);
+                }
+                sender.send(record, &picture);
+            }
+            if after.is_some() {
+                saved_before = after;
+            }
+        }
+        if quit {
             break;
         }
-        if take_commands(&hosted).iter().any(|c| c.get("command").and_then(Value::as_str) == Some("quit")) {
-            break;
+        // keep "before" fresh while no screen is up or waiting
+        if held.is_empty() && gone_since.is_some() && last_saved.elapsed() > Duration::from_secs(5) {
+            last_saved = Instant::now();
+            if let Some(now) = saved::rewards() {
+                saved_before = Some(now);
+            }
         }
 
         if last_look.elapsed() >= Duration::from_millis(if candidate.is_some() { 350 } else { 1000 }) {
@@ -115,7 +142,7 @@ fn main() {
                                     read.record["trip"].as_str().unwrap_or(""),
                                     rows.len()
                                 ));
-                                sender.send(read.record, &read.picture);
+                                held.push((read.record, read.picture, Instant::now()));
                             }
                         }
                     }
