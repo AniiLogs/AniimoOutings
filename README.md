@@ -9,8 +9,9 @@ screen, so that is what this reads.
 
 - It only runs inside aLogs, while the game runs and its switch is on (on its row in General Settings › Plug-ins; it
   has no sidebar entry). It has no window. Over the game it shows one
-  notice per trip it sends (the place, the trip and how many rewards), or why one couldn't be sent; its settings (General
-  Settings › Plug-ins, Details) turn that off.
+  notice per trip it sends (the place, the trip and how many rewards), or why one couldn't be sent. Its Details (General
+  Settings › Plug-ins, `page/settings.html`) hold the switch for that notice, its live state (running, screen, last
+  trip, sent) and what it sends. aLogs doesn't show `page/index.html` for it (it is settings-only there).
 - About once a second it looks at a thin band of the game's picture, from aLogs' shared capture, where the Trip Rewards
   screen has its **Confirm** and **Send Again** buttons. When they are there it reads the whole screen:
   - the title and the place ("RV Park: Sea of Flowers") and the trip ("Camping: 20h 0m"), with Windows' own OCR;
