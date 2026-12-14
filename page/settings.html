@@ -5,34 +5,93 @@
   <title>Aniimo Outings settings</title>
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="details">
+  <!-- Shown in aLogs under General Settings › Plug-ins › Aniimo Outings › Details, in a short frame (260 px) that
+       scrolls: the setting first, then the live status, then what is sent. -->
   <div class="card">
-    <label><input type="checkbox" id="notices" checked> Show a notice when a trip is sent</label>
+    <label class="check"><input type="checkbox" id="notices" checked> Show a notice when a trip is sent</label>
     <p class="note">Over the game, once per Trip Rewards screen: the place, the trip and how many rewards were sent, or
       why it couldn't be sent.</p>
     <p class="note" data-saved></p>
   </div>
 
+  <div class="card">
+    <dl>
+      <dt>Program</dt><dd><span class="dot" data-dot></span><span data-running>…</span></dd>
+      <dt>Version</dt><dd data-version>…</dd>
+      <dt>Screen</dt><dd data-capture>…</dd>
+      <dt>Last trip</dt><dd data-last>…</dd>
+      <dt>Sent</dt><dd data-sent>…</dd>
+    </dl>
+  </div>
+  <p class="note" data-error></p>
+
+  <h2>What is sent, and where</h2>
+  <ul>
+    <li>To <b>aniilogs.app</b>, with no sign-in, once the Trip Rewards screen has closed: the place, the trip
+      ("Camping: 20h 0m"), each Aniimo's portrait and skill badges, and each reward card's colour, picture and count, as
+      read from the screen.</li>
+    <li>While General Settings › Account › "Read the game's saved data on this PC" is on (it is unless you turned it
+      off): the game's own number for each outing reward, to check the counts read. No UID.</li>
+    <li>A picture of the Trip Rewards screen alone: everything around it (the world behind, name tags, other windows)
+      is blacked out first. It is kept for checking and never published.</li>
+    <li>Never your name, UID, Discord sign-in or anything else about you or other players. AniiLogs keeps only a
+      scrambled form of your network address, to stop floods and to keep a trip sent twice once.</li>
+    <li>Everyone's trips are public at <b>aniilogs.app/api/outings.json</b> (and <b>.csv</b>): places, trips, Aniimo
+      and rewards only, with no picture and nothing that tells who sent them.</li>
+  </ul>
+  <p class="note">Turn its switch off (on its row above) and nothing is read or sent.</p>
+
   <script src="alogs.js"></script>
   <script>
     "use strict";
-    const notices = document.getElementById("notices");
-    const note = document.querySelector("[data-saved]");
+    const $ = (s) => document.querySelector(s);
+    const notices = $("#notices");
+    const saved = $("[data-saved]");
+    let touched = false;   // once the player changes the box, a refresh doesn't put the old value back mid-save
 
     function fill(settings) {
       notices.checked = (settings || {}).notices !== false;
     }
 
     notices.addEventListener("change", async () => {
+      touched = true;
       try {
         fill(await alogs.save({ notices: notices.checked }));
-        note.textContent = "Saved.";
+        saved.textContent = "Saved.";
       } catch (e) {
-        note.textContent = String(e.message || e);
+        saved.textContent = String(e.message || e);
       }
     });
 
-    alogs.state().then((state) => fill(state.settings), (e) => { note.textContent = String(e.message || e); });
+    function show(state) {
+      const status = state.status;
+      $("[data-dot]").classList.toggle("on", !!status);
+      $("[data-running]").textContent = status ? "running" : (state.running ? "starting…" : "not running (it runs while the game does)");
+      $("[data-version]").textContent = state.version;
+      $("[data-capture]").textContent = status ? status.capture || "–" : "–";
+      const last = status && status.last;
+      $("[data-last]").textContent = last
+        ? `${last.place || "?"}, ${last.trip || "?"}: ${last.aniimo} Aniimo, ${last.cards} rewards (${new Date(last.time).toLocaleTimeString()})`
+        : "none yet since the game started";
+      const s = status && status.sending;
+      $("[data-sent]").textContent = !s ? "–"
+        : `${s.sent} this session${s.waiting ? `, ${s.waiting} waiting to go` : ""}${s.last_error ? `. Last problem: ${s.last_error}` : ""}`;
+    }
+
+    async function refresh(first) {
+      try {
+        const state = await alogs.state();
+        if (first && !touched) fill(state.settings);
+        show(state);
+        $("[data-error]").textContent = "";
+      } catch (e) {
+        $("[data-error]").textContent = String(e.message || e);
+      }
+    }
+
+    refresh(true);
+    setInterval(() => refresh(false), 2000);
   </script>
 </body>
 </html>

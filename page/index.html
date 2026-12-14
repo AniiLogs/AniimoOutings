@@ -10,20 +10,25 @@
   <p>
     When your Aniimo come back from an Outing, the game shows <b>Trip Rewards</b>: each Aniimo and what it brought back.
     This plug-in reads that screen once per trip, quietly, and sends it to AniiLogs, so everyone's trips add up to charts
-    of what each RV Park and trip length gives. Nothing shows over the game.
+    of what each RV Park and trip length gives. Over the game it only shows a short notice once a trip is sent (or why it
+    couldn't be); its settings turn that off.
   </p>
 
   <h2>What is sent, and where</h2>
   <ul>
-    <li>To <b>aniilogs.app</b>, with no sign-in: the place, the trip ("Camping: 20h 0m"), each Aniimo's portrait and
-      skill badges, and each reward card's colour, picture and count, as read from the screen.</li>
-    <li>When aLogs shares the game's saved data (Account settings): the game's own number for each outing reward, to check the counts read. No UID.</li>
+    <li>To <b>aniilogs.app</b>, with no sign-in, once the screen has closed: the place, the trip ("Camping: 20h 0m"),
+      each Aniimo's portrait and skill badges, and each reward card's colour, picture and count, as read from the
+      screen.</li>
+    <li>While General Settings › Account › "Read the game's saved data on this PC" is on (it is unless you turned it
+      off): the game's own number for each outing reward, to check the counts read. No UID.</li>
     <li>A picture of the Trip Rewards screen alone: everything around it (the world behind, name tags, other windows)
-      is blacked out first.</li>
+      is blacked out first. It is kept for checking and never published.</li>
     <li>Never your name, UID, Discord sign-in or anything else about you or other players. AniiLogs keeps only a
-      scrambled form of your network address, to stop floods and to keep a screen sent twice once.</li>
+      scrambled form of your network address, to stop floods and to keep a trip sent twice once.</li>
+    <li>Everyone's trips are public at <b>aniilogs.app/api/outings.json</b> (and <b>.csv</b>): places, trips, Aniimo
+      and rewards only, with no picture and nothing that tells who sent them.</li>
   </ul>
-  <p>Turn the switch off in the sidebar and nothing is read or sent.</p>
+  <p>Its switch is on its row in General Settings › Plug-ins: turn it off and nothing is read or sent.</p>
 
   <div class="card">
     <dl>

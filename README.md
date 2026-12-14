@@ -7,9 +7,11 @@ screen, so that is what this reads.
 
 ## What it does
 
-- It only runs inside aLogs, while the game runs and its switch is on. It has no window. Over the game it shows one
-  notice per trip it sends (the place, the trip and how many rewards), or why one couldn't be sent; its settings (General
-  Settings › Plug-ins, Details) turn that off.
+- It only runs inside aLogs, while the game runs and its switch is on (on its row in General Settings › Plug-ins; it
+  has no sidebar entry). It has no window. Over the game it shows one
+  notice per trip it sends (the place, the trip and how many rewards), or why one couldn't be sent. Its Details (General
+  Settings › Plug-ins, `page/settings.html`) hold the switch for that notice, its live state (running, screen, last
+  trip, sent) and what it sends. aLogs doesn't show `page/index.html` for it (it is settings-only there).
 - About once a second it looks at a thin band of the game's picture, from aLogs' shared capture, where the Trip Rewards
   screen has its **Confirm** and **Send Again** buttons. When they are there it reads the whole screen:
   - the title and the place ("RV Park: Sea of Flowers") and the trip ("Camping: 20h 0m"), with Windows' own OCR;
@@ -20,17 +22,19 @@ screen, so that is what this reads.
 
 ## What it reads, writes and sends
 
-- **Reads:** aLogs' shared capture (`Local\aLogs.Capture.v2`) and, when aLogs shares it (an Account settings option),
-  aLogs' copy of the game's saved outing rewards (`%LOCALAPPDATA%\aLogs\meter\game-saved.json`: each reward's total from
+- **Reads:** aLogs' shared capture (`Local\aLogs.Capture.v2`) and, while aLogs shares it (General Settings › Account ›
+  "Read the game's saved data on this PC", on by default), aLogs' copy of the game's saved outing rewards (`%LOCALAPPDATA%\aLogs\meter\game-saved.json`: each reward's total from
   the last trip that brought it, no UID). Never the game's memory, files, registry or network traffic.
-- **Writes**, in its own data folder (`%LOCALAPPDATA%\aLogs\plugin-data\aniimo-outings\`): `hosted\status.json` (for its
-  page), `outings.log` (places, trips and counts it saw and sent; never a name), and `pending\` (screens waiting to be
+- **Writes**, in its own data folder (`%LOCALAPPDATA%\aLogs\plugin-data\aniimo-outings\`): `hosted\status.json` (its state
+  and last trip), `outings.log` (places, trips and counts it saw and sent; never a name), and `pending\` (screens waiting to be
   sent while offline; at most 200).
 - **Sends** to `https://aniilogs.app/api/outings`, with no sign-in, once the screen has closed: the record above (with the
   game's saved reward numbers and which changed during the screen, when aLogs shares them, to check the counts read) and a JPEG of the Trip Rewards
   screen with everything that isn't the screen's own blacked out (the world behind, name tags, other windows). Never the
   player's name, UID or Discord sign-in. The site keeps a salted hash of the sender's network address only, for its rate
-  limit and to keep a screen sent twice once.
+  limit and to keep a trip sent twice once.
+- The site publishes everyone's trips at `https://aniilogs.app/api/outings.json` and `.csv`: places, trips, Aniimo and
+  rewards only, with no picture and nothing that tells who sent them. The pictures are kept for checking only.
 - The site names the items, Aniimo, place and trip by matching the fingerprints against a reference made from the game's
   own icons and tables. That reference is not in this repository.
 
@@ -63,6 +67,7 @@ and start aLogs with `--dev-plugins` (see aLogs' docs/plugin-makers.md). Develop
 
 `.github/workflows/build.yml` builds the zip on every PR and push, and on `main` publishes release `v<version>` when
 `plugin.json`'s version has none yet. aLogs installs a release only once AniiLogs has put the plug-in on its signed
-approved list.
+approved list. It is one of aLogs' default plug-ins: the installer carries its newest approved release, on unless the
+player switches it off, and General Settings › Plug-ins offers each newer one.
 
 MIT licence.

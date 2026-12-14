@@ -31,7 +31,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-const VERSION: &str = "0.1.2"; // plugin.json's
+const VERSION: &str = "0.1.3"; // plugin.json's
 
 fn main() {
     let (parent, data, tool) = args();
