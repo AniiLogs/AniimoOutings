@@ -21,7 +21,9 @@ fn file() -> Option<PathBuf> {
     std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("aLogs").join("meter").join("game-saved.json"))
 }
 
-/// The outing rewards in aLogs' copy of the game's saved data, or None when there is none.
+/// The outing rewards in aLogs' copy of the game's saved data, or None when there is none. Empty counts as none:
+/// aLogs writes "values": {} before the game has logged in (its UID isn't known yet), and a "before" taken then would
+/// make every reward look changed.
 pub fn rewards() -> Option<Rewards> {
     let text = std::fs::read_to_string(file()?).ok()?;
     parse(&text)
@@ -30,12 +32,11 @@ pub fn rewards() -> Option<Rewards> {
 fn parse(text: &str) -> Option<Rewards> {
     let v: Value = serde_json::from_str(text).ok()?;
     let values = v.get("values")?.as_object()?;
-    Some(
-        values
-            .iter()
-            .filter_map(|(k, n)| Some((k.strip_prefix(KEY)?.parse::<u64>().ok()?, n.as_i64()?)))
-            .collect(),
-    )
+    let rewards: Rewards = values
+        .iter()
+        .filter_map(|(k, n)| Some((k.strip_prefix(KEY)?.parse::<u64>().ok()?, n.as_i64()?)))
+        .collect();
+    (!rewards.is_empty()).then_some(rewards)
 }
 
 /// What goes with the record: every reward's number after the screen, and which changed since before it (this trip's,
@@ -63,5 +64,6 @@ mod tests {
         assert_eq!(v["items"]["8"], json!(2));
         assert_eq!(for_record(None, &after)["changed"], json!([]));
         assert!(parse("{}").is_none());
+        assert!(parse(r#"{"time": 1, "values": {}}"#).is_none(), "before login");
     }
 }
