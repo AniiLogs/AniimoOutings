@@ -162,8 +162,40 @@ pub fn same_key(record: &Value) -> String {
     k
 }
 
+/// What stays the same from one look at a screen to the next even when a count is read differently: the place and
+/// trip's name as letters only, and each row's card colours. Two reads with the same shape during one visit of the screen
+/// are the same trip, sent once (a count read as 3 in one look and as unknown in the next made two sends).
+pub fn shape_key(record: &Value) -> String {
+    let letters = |v: &Value| v.as_str().unwrap_or("").chars().filter(|c| c.is_alphabetic()).flat_map(char::to_lowercase).collect::<String>();
+    // the trip by its name only ("Camping"), as the site matches it: its time ("20h 0m") is where OCR slips
+    let trip = record["trip"].as_str().unwrap_or("").split(':').next().unwrap_or("").to_string();
+    let mut k = format!("{}|{}", letters(&record["place"]), letters(&Value::String(trip)));
+    for r in record["rows"].as_array().into_iter().flatten() {
+        k.push('|');
+        for c in r["cards"].as_array().into_iter().flatten() {
+            k.push_str(c["colour"].as_str().unwrap_or("?"));
+            k.push(',');
+        }
+    }
+    k
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn shape_ignores_counts() {
+        let a = serde_json::json!({"place": "RV Park: X", "trip": "Camping: 20h 0m",
+            "rows": [{"cards": [{"colour": "blue", "count": 3}, {"colour": "purple", "count": 1}]}]});
+        let mut b = a.clone();
+        b["rows"][0]["cards"][0]["count"] = serde_json::Value::Null;
+        b["trip"] = "Camping: 20h Om".into();
+        assert_eq!(shape_key(&a), shape_key(&b));
+        assert_ne!(same_key(&a), same_key(&b));
+        let mut c = a.clone();
+        c["rows"][0]["cards"][1]["colour"] = "orange".into();
+        assert_ne!(shape_key(&a), shape_key(&c));
+    }
+
     use super::*;
 
     #[test]

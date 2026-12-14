@@ -10,12 +10,14 @@
 //! It looks at the game's picture from aLogs' shared capture about once a second, a thin band where the Trip Rewards
 //! screen has its two buttons. When they're there it reads the whole picture: the screen's rows and cards (screen.rs),
 //! its words and numbers (ocr.rs), and, once two looks agree, sends that with a picture of the screen alone (record.rs,
-//! send.rs). The same screen is sent once, however long it stays up. Nothing shows over the game.
+//! send.rs). The same screen is sent once, however long it stays up. A notice over the game says when a trip was sent
+//! or couldn't be (notice.rs; the player can turn it off in its settings).
 //!
 //! Also: `aniimo-outings.exe --read <picture.png>` prints what it reads of a saved screen (for testing), and
 //! `--send <picture.png>` sends it as if the game showed it.
 
 mod digits;
+mod notice;
 mod ocr;
 mod record;
 mod screen;
@@ -28,7 +30,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-const VERSION: &str = "0.1.0"; // plugin.json's
+const VERSION: &str = "0.1.1"; // plugin.json's
 
 fn main() {
     let (parent, data, tool) = args();
@@ -53,7 +55,9 @@ fn main() {
     let mut last_status = Instant::now() - Duration::from_secs(5);
     let mut last_look = Instant::now() - Duration::from_secs(5);
     let mut candidate: Option<(String, Instant)> = None; // a read waiting for its second, matching look
-    let mut sent_key: Option<String> = None; // the screen last sent: not again while it stays up
+    // the shapes sent during this visit of the screen (record::shape_key): not again while it stays up, even when a
+    // count reads differently in a later look
+    let mut sent_shapes: Vec<String> = Vec::new();
     let mut gone_since: Option<Instant> = None;
 
     loop {
@@ -74,7 +78,7 @@ fn main() {
                     let since = *gone_since.get_or_insert_with(Instant::now);
                     // the screen has been closed a while: the next one is new even if it looks the same
                     if since.elapsed() > Duration::from_secs(20) {
-                        sent_key = None;
+                        sent_shapes.clear();
                     }
                 }
                 Look::Screen(img) => {
@@ -86,12 +90,15 @@ fn main() {
                         // with English OCR, the title must say so (the buttons and cards alone could be another screen)
                         if !english || record::is_title(&read.title) {
                             let key = record::same_key(&read.record);
+                            let shape = record::shape_key(&read.record);
                             let steady = candidate.as_ref().is_some_and(|(k, t)| *k == key && t.elapsed() < Duration::from_secs(5));
-                            if !steady {
-                                candidate = Some((key, Instant::now()));
-                            } else if sent_key.as_deref() != Some(key.as_str()) {
+                            if sent_shapes.contains(&shape) {
                                 candidate = None;
-                                sent_key = Some(key);
+                            } else if !steady {
+                                candidate = Some((key, Instant::now()));
+                            } else {
+                                candidate = None;
+                                sent_shapes.push(shape);
                                 status.screens += 1;
                                 let rows = read.record["rows"].as_array().cloned().unwrap_or_default();
                                 let cards: usize = rows.iter().map(|r| r["cards"].as_array().map_or(0, Vec::len)).sum();

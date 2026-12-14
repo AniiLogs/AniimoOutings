@@ -7,13 +7,16 @@ screen, so that is what this reads.
 
 ## What it does
 
-- It only runs inside aLogs, while the game runs and its switch is on. It has no window and shows nothing over the game.
+- It only runs inside aLogs, while the game runs and its switch is on. It has no window. Over the game it shows one
+  notice per trip it sends (the place, the trip and how many rewards), or why one couldn't be sent; its settings (General
+  Settings › Plug-ins, Details) turn that off.
 - About once a second it looks at a thin band of the game's picture, from aLogs' shared capture, where the Trip Rewards
   screen has its **Confirm** and **Send Again** buttons. When they are there it reads the whole screen:
   - the title and the place ("RV Park: Sea of Flowers") and the trip ("Camping: 20h 0m"), with Windows' own OCR;
   - each row: the Aniimo's portrait (a 16 x 16 fingerprint of it) and how many skill badges it has;
   - each reward card: its colour (the item's quality), a 16 x 16 fingerprint of its picture, and its count.
-- Once two looks a third of a second apart agree, it sends that once. The same screen isn't sent again while it stays up.
+- Once two looks a third of a second apart agree, it sends that once. The same screen isn't sent again while it stays up, even if a
+  later look reads a count differently (the place, the trip's name and the card colours make it the same screen).
 
 ## What it reads, writes and sends
 
