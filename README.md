@@ -8,10 +8,10 @@ screen, so that is what this reads.
 ## What it does
 
 - It only runs inside aLogs, while the game runs and its switch is on (on its row in General Settings › Plug-ins; it
-  has no sidebar entry). It has no window. Over the game it shows one
-  notice per trip it sends (the place, the trip and how many rewards), or why one couldn't be sent. Its Details (General
-  Settings › Plug-ins, `page/settings.html`) hold the switch for that notice, its live state (running, screen, last
-  trip, sent) and what it sends. aLogs doesn't show `page/index.html` for it (it is settings-only there).
+  has no sidebar entry). It has no window. Over the game it shows a
+  notice when it reads a trip and when it has sent it (the place, the trip and how many rewards), or why one couldn't
+  be sent; aLogs' own Notifications settings turn them off. Its Details (General Settings › Plug-ins,
+  `page/settings.html`) hold its live state (running, screen, last trip, sent) and what it sends. aLogs doesn't show `page/index.html` for it (it is settings-only there).
 - About once a second it looks at a thin band of the game's picture, from aLogs' shared capture, where the Trip Rewards
   screen has its **Confirm** and **Send Again** buttons. When they are there it reads the whole screen:
   - the title and the place ("RV Park: Sea of Flowers") and the trip ("Camping: 20h 0m"), with Windows' own OCR;
@@ -28,7 +28,7 @@ screen, so that is what this reads.
 - **Writes**, in its own data folder (`%LOCALAPPDATA%\aLogs\plugin-data\aniimo-outings\`): `hosted\status.json` (its state
   and last trip), `outings.log` (places, trips and counts it saw and sent; never a name), and `pending\` (screens waiting to be
   sent while offline; at most 200).
-- **Sends** to `https://aniilogs.app/api/outings`, with no sign-in, once the screen has closed: the record above (with the
+- **Sends** to `https://aniilogs.app/api/outings`, with no sign-in, a few seconds after the screen is read (once the game has saved its numbers for the trip, 8 s at most; the screen may stay up): the record above (with the
   game's saved reward numbers and which changed during the screen, when aLogs shares them, to check the counts read) and a JPEG of the Trip Rewards
   screen with everything that isn't the screen's own blacked out (the world behind, name tags, other windows). Never the
   player's name, UID or Discord sign-in. The site keeps a salted hash of the sender's network address only, for its rate

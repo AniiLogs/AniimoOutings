@@ -3,8 +3,8 @@
 //!
 //! A notice is a JSON file in `%LOCALAPPDATA%\aLogs\meter\notices\`, written whole then renamed, named so the names
 //! sort by time. It's written only while `%LOCALAPPDATA%\aLogs\meter\status.json` says `"notices": true` and is under
-//! 5 s old (otherwise nobody shows it), and only while the player's "notices" setting (settings.json in the data
-//! folder, on when missing) is on.
+//! 5 s old (otherwise nobody shows it). The player turns them off in aLogs (its Notifications settings); the plug-in
+//! has no switch of its own for them (owner, 15 Dec 2026: one switch is enough).
 
 use crate::{now_ms, write_whole};
 use serde_json::{Value, json};
@@ -38,19 +38,10 @@ fn allowed() -> bool {
     (now_ms() as f64 - t_ms).abs() < 5000.0
 }
 
-/// The player's setting: settings.json's "notices", on when missing.
-pub fn wanted(data: &Path) -> bool {
-    fs::read_to_string(data.join("settings.json"))
-        .ok()
-        .and_then(|t| serde_json::from_str::<Value>(&t).ok())
-        .and_then(|s| s.get("notices").and_then(Value::as_bool))
-        .unwrap_or(true)
-}
-
 /// One notice, if the player wants them and aLogs takes them now. `head` and `detail` are cut to 120 characters by
 /// aLogs.
-pub fn show(data: &Path, head: &str, detail: &str, accent: &str) {
-    if !wanted(data) || !allowed() {
+pub fn show(_data: &Path, head: &str, detail: &str, accent: &str) {
+    if !allowed() {
         return;
     }
     let Some(dir) = meter_dir().map(|d| d.join("notices")) else { return };
