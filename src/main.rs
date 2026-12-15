@@ -10,8 +10,9 @@
 //! It looks at the game's picture from aLogs' shared capture about once a second, a thin band where the Trip Rewards
 //! screen has its two buttons. When they're there it reads the whole picture: the screen's rows and cards (screen.rs),
 //! its words and numbers (ocr.rs), and, once two looks agree, sends that with a picture of the screen alone (record.rs,
-//! send.rs). The same screen is sent once, however long it stays up. A notice over the game says when a trip was sent
-//! or couldn't be (notice.rs; the player can turn it off in its settings).
+//! send.rs), as soon as the game has saved its own numbers for the trip. The same screen is sent once, however long it
+//! stays up. A notice over the game says when a trip was read, and when it was sent
+//! or couldn't be (notice.rs).
 //!
 //! Also: `aniimo-outings.exe --read <picture.png>` prints what it reads of a saved screen (for testing), and
 //! `--send <picture.png>` sends it as if the game showed it.
@@ -31,7 +32,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-const VERSION: &str = "0.1.3"; // plugin.json's
+const VERSION: &str = "0.1.4"; // plugin.json's
+/// The longest a read trip waits for the game's own numbers before it is sent without them changing.
+const HOLD_MOST: Duration = Duration::from_secs(8);
 
 fn main() {
     let (parent, data, tool) = args();
@@ -69,11 +72,18 @@ fn main() {
     loop {
         let quit = parent.is_some_and(|pid| !process_alive(pid))
             || take_commands(&hosted).iter().any(|c| c.get("command").and_then(Value::as_str) == Some("quit"));
-        // send what's held once the screen has been closed 3 s (the game has written its numbers by then), after a
-        // minute at most, or now when quitting
+        // send what's held as soon as the game has written its numbers for the trip (aLogs' copy changes about 2-4 s
+        // after the screen comes up; owner, 15 Dec 2026: "make it send right away. i shouldn't have to close
+        // anything"), at once when there are no numbers to wait for, after HOLD_MOST at most, or now when quitting.
+        // The screen may stay up the whole time.
+        let after = if held.is_empty() { None } else { saved::rewards() };
+        let numbers_in = match (&after, &saved_before) {
+            (None, _) => true,
+            (Some(a), Some(b)) => a != b,
+            (Some(_), None) => false,
+        };
         let closed = gone_since.is_some_and(|t| t.elapsed() > Duration::from_secs(3));
-        if !held.is_empty() && (quit || closed || held.iter().any(|(_, _, t)| t.elapsed() > Duration::from_secs(60))) {
-            let after = saved::rewards();
+        if !held.is_empty() && (quit || numbers_in || closed || held.iter().any(|(_, _, t)| t.elapsed() > HOLD_MOST)) {
             for (mut record, picture, _) in held.drain(..) {
                 if let Some(after) = &after {
                     record["game_saved"] = saved::for_record(saved_before.as_ref(), after);
@@ -142,6 +152,17 @@ fn main() {
                                     read.record["trip"].as_str().unwrap_or(""),
                                     rows.len()
                                 ));
+                                // said at once, so the player knows it was seen (owner, 15 Dec 2026); "sent" follows
+                                notice::show(
+                                    &data,
+                                    "Outing read",
+                                    &format!(
+                                        "{} · {} · {cards} rewards: sending…",
+                                        read.record["place"].as_str().unwrap_or("?"),
+                                        read.record["trip"].as_str().unwrap_or("?")
+                                    ),
+                                    notice::GREEN,
+                                );
                                 held.push((read.record, read.picture, Instant::now()));
                             }
                         }
