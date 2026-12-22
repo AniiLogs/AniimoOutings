@@ -66,7 +66,7 @@ and start aLogs with `--dev-plugins` (see aLogs' docs/plugin-makers.md). Develop
 ## Releases
 
 `.github/workflows/build.yml` builds the zip on every PR and push, and on `main` publishes release `v<version>` when
-`plugin.json`'s version has none yet. aLogs installs a release only once AniiLogs has put the plug-in on its signed
+`plugin.json`'s version has none yet. Each version needs its patch notes in `CHANGELOG.md`, or the build fails. aLogs installs a release only once AniiLogs has put the plug-in on its signed
 approved list. It is one of aLogs' default plug-ins: the installer carries its newest approved release, on unless the
 player switches it off, and General Settings › Plug-ins offers each newer one.
 
