@@ -13,5 +13,11 @@
   "args": [],
   "default": true,
   "opt_in": false,
-  "about": "Records what your Aniimo bring back from Outings (the Trip Rewards screen) and sends it to AniiLogs for drop charts."
+  "about": "Records what your Aniimo bring back from Outings (the Trip Rewards screen) and sends it to AniiLogs for drop charts.",
+  "features": [
+    "Reads the Trip Rewards screen by itself when you open it",
+    "Shows a notice when it has read a trip and when it has sent it",
+    "Keeps trips read while you're offline and sends them later",
+    "Sends the place, the trip and its rewards, never your name, UID or sign-in"
+  ]
 }
