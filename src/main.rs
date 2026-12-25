@@ -10,7 +10,7 @@
 //! It looks at the game's picture from aLogs' shared capture about once a second, a thin band where the Trip Rewards
 //! screen has its two buttons. When they're there it reads the whole picture: the screen's rows and cards (screen.rs),
 //! its words and numbers (ocr.rs), and, once two looks agree, sends that with a picture of the screen alone (record.rs,
-//! send.rs), as soon as the game has saved its own numbers for the trip. The same screen is sent once, however long it
+//! send.rs), once the game has saved all its own numbers for the trip (saved.rs). The same screen is sent once, however long it
 //! stays up. A notice over the game says when a trip was read, and when it was sent
 //! or couldn't be (notice.rs).
 //!
@@ -32,9 +32,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-const VERSION: &str = "0.1.4"; // plugin.json's
-/// The longest a read trip waits for the game's own numbers before it is sent without them changing.
-const HOLD_MOST: Duration = Duration::from_secs(8);
+const VERSION: &str = "0.1.5"; // plugin.json's
 
 fn main() {
     let (parent, data, tool) = args();
@@ -64,34 +62,33 @@ fn main() {
     let mut sent_shapes: Vec<String> = Vec::new();
     let mut gone_since: Option<Instant> = None;
     // the game's outing rewards (saved.rs) as they were before the screen came up, and the screens read but held until
-    // it closes, so the game's own numbers for that trip can go with them
+    // the game's own numbers for that trip have all come, so they can go with them
+    let clock = Instant::now();
     let mut saved_before: Option<saved::Rewards> = saved::rewards();
     let mut last_saved = Instant::now();
-    let mut held: Vec<(Value, alogs_pil::Image, Instant)> = Vec::new();
+    let mut held: Vec<(Value, alogs_pil::Image)> = Vec::new();
+    let mut wait: Option<saved::Wait> = None; // with `held`, from its first screen on
 
     loop {
         let quit = parent.is_some_and(|pid| !process_alive(pid))
             || take_commands(&hosted).iter().any(|c| c.get("command").and_then(Value::as_str) == Some("quit"));
-        // send what's held as soon as the game has written its numbers for the trip (aLogs' copy changes about 2-4 s
-        // after the screen comes up; owner, 15 Dec 2026: "make it send right away. i shouldn't have to close
-        // anything"), at once when there are no numbers to wait for, after HOLD_MOST at most, or now when quitting.
-        // The screen may stay up the whole time.
-        let after = if held.is_empty() { None } else { saved::rewards() };
-        let numbers_in = match (&after, &saved_before) {
-            (None, _) => true,
-            (Some(a), Some(b)) => a != b,
-            (Some(_), None) => false,
-        };
-        let closed = gone_since.is_some_and(|t| t.elapsed() > Duration::from_secs(3));
-        if !held.is_empty() && (quit || numbers_in || closed || held.iter().any(|(_, _, t)| t.elapsed() > HOLD_MOST)) {
-            for (mut record, picture, _) in held.drain(..) {
-                if let Some(after) = &after {
-                    record["game_saved"] = saved::for_record(saved_before.as_ref(), after);
+        // send what's held by itself, a few seconds after the read, once the game's numbers for the trip have all come
+        // (they start to change about 2-4 s after the screen comes up), at once when there are none to wait for, or now
+        // when quitting. The screen may stay up or be closed meanwhile (owner, 15 Dec 2026: "make it send right away. i
+        // shouldn't have to close anything").
+        if let Some(w) = &mut wait {
+            w.see(clock.elapsed(), saved::rewards());
+        }
+        if quit || wait.as_ref().is_some_and(|w| w.over(clock.elapsed())) {
+            let (numbers, now) = wait.take().map_or((None, None), |w| w.done(clock.elapsed()));
+            for (mut record, picture) in held.drain(..) {
+                if let Some(numbers) = &numbers {
+                    record["game_saved"] = numbers.clone();
                 }
                 sender.send(record, &picture);
             }
-            if after.is_some() {
-                saved_before = after;
+            if now.is_some() {
+                saved_before = now;
             }
         }
         if quit {
@@ -163,7 +160,8 @@ fn main() {
                                     ),
                                     notice::GREEN,
                                 );
-                                held.push((read.record, read.picture, Instant::now()));
+                                held.push((read.record, read.picture));
+                                wait.get_or_insert_with(|| saved::Wait::new(clock.elapsed(), saved_before.clone()));
                             }
                         }
                     }

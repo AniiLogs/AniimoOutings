@@ -4,6 +4,13 @@ Each `## x.y.z` section is that version's patch notes: aLogs shows them (General
 the build puts them on the GitHub release. Write for players: what is different for them, not how it was done. Newest
 first; group under **New**, **Improved** and **Fixed**. The build fails when plugin.json's version has no section.
 
+## 0.1.5
+
+### Improved
+- **Its Details follow your aLogs theme,** light themes too.
+- **The check against the game's own totals is more reliable:** it now waits until the game has saved all of them. A trip is
+  sent a few seconds later than before, still by itself. You can close the screen as soon as the notice says it was read.
+
 ## 0.1.4
 
 ### Improved

@@ -28,8 +28,8 @@ screen, so that is what this reads.
 - **Writes**, in its own data folder (`%LOCALAPPDATA%\aLogs\plugin-data\aniimo-outings\`): `hosted\status.json` (its state
   and last trip), `outings.log` (places, trips and counts it saw and sent; never a name), and `pending\` (screens waiting to be
   sent while offline; at most 200).
-- **Sends** to `https://aniilogs.app/api/outings`, with no sign-in, a few seconds after the screen is read (once the game has saved its numbers for the trip, 8 s at most; the screen may stay up): the record above (with the
-  game's saved reward numbers and which changed during the screen, when aLogs shares them, to check the counts read) and a JPEG of the Trip Rewards
+- **Sends** to `https://aniilogs.app/api/outings`, with no sign-in, a few seconds after the screen is read (once the game has saved all its numbers for the trip, usually under 10 s, 20 s at most; the screen may stay up or be closed): the record above (with the
+  game's saved reward numbers, which changed since before the screen and whether all had come, when aLogs shares them, to check the counts read) and a JPEG of the Trip Rewards
   screen with everything that isn't the screen's own blacked out (the world behind, name tags, other windows). Never the
   player's name, UID or Discord sign-in. The site keeps a salted hash of the sender's network address only, for its rate
   limit and to keep a trip sent twice once.
