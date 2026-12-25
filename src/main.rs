@@ -10,7 +10,7 @@
 //! It looks at the game's picture from aLogs' shared capture about once a second, a thin band where the Trip Rewards
 //! screen has its two buttons. When they're there it reads the whole picture: the screen's rows and cards (screen.rs),
 //! its words and numbers (ocr.rs), and, once two looks agree, sends that with a picture of the screen alone (record.rs,
-//! send.rs), as soon as the game has saved its own numbers for the trip. The same screen is sent once, however long it
+//! send.rs), at once. The same screen is sent once, however long it
 //! stays up. A notice over the game says when a trip was read, and when it was sent
 //! or couldn't be (notice.rs).
 //!
@@ -21,7 +21,6 @@ mod digits;
 mod notice;
 mod ocr;
 mod record;
-mod saved;
 mod screen;
 mod send;
 
@@ -32,9 +31,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-const VERSION: &str = "0.1.4"; // plugin.json's
-/// The longest a read trip waits for the game's own numbers before it is sent without them changing.
-const HOLD_MOST: Duration = Duration::from_secs(8);
+const VERSION: &str = "0.1.5"; // plugin.json's
 
 fn main() {
     let (parent, data, tool) = args();
@@ -63,48 +60,13 @@ fn main() {
     // count reads differently in a later look
     let mut sent_shapes: Vec<String> = Vec::new();
     let mut gone_since: Option<Instant> = None;
-    // the game's outing rewards (saved.rs) as they were before the screen came up, and the screens read but held until
-    // it closes, so the game's own numbers for that trip can go with them
-    let mut saved_before: Option<saved::Rewards> = saved::rewards();
-    let mut last_saved = Instant::now();
-    let mut held: Vec<(Value, alogs_pil::Image, Instant)> = Vec::new();
 
     loop {
         let quit = parent.is_some_and(|pid| !process_alive(pid))
             || take_commands(&hosted).iter().any(|c| c.get("command").and_then(Value::as_str) == Some("quit"));
-        // send what's held as soon as the game has written its numbers for the trip (aLogs' copy changes about 2-4 s
-        // after the screen comes up; owner, 15 Dec 2026: "make it send right away. i shouldn't have to close
-        // anything"), at once when there are no numbers to wait for, after HOLD_MOST at most, or now when quitting.
-        // The screen may stay up the whole time.
-        let after = if held.is_empty() { None } else { saved::rewards() };
-        let numbers_in = match (&after, &saved_before) {
-            (None, _) => true,
-            (Some(a), Some(b)) => a != b,
-            (Some(_), None) => false,
-        };
-        let closed = gone_since.is_some_and(|t| t.elapsed() > Duration::from_secs(3));
-        if !held.is_empty() && (quit || numbers_in || closed || held.iter().any(|(_, _, t)| t.elapsed() > HOLD_MOST)) {
-            for (mut record, picture, _) in held.drain(..) {
-                if let Some(after) = &after {
-                    record["game_saved"] = saved::for_record(saved_before.as_ref(), after);
-                }
-                sender.send(record, &picture);
-            }
-            if after.is_some() {
-                saved_before = after;
-            }
-        }
         if quit {
             break;
         }
-        // keep "before" fresh while no screen is up or waiting
-        if held.is_empty() && gone_since.is_some() && last_saved.elapsed() > Duration::from_secs(5) {
-            last_saved = Instant::now();
-            if let Some(now) = saved::rewards() {
-                saved_before = Some(now);
-            }
-        }
-
         if last_look.elapsed() >= Duration::from_millis(if candidate.is_some() { 350 } else { 1000 }) {
             last_look = Instant::now();
             match look(&mut probe, &mut whole) {
@@ -163,7 +125,9 @@ fn main() {
                                     ),
                                     notice::GREEN,
                                 );
-                                held.push((read.record, read.picture, Instant::now()));
+                                // away at once, while the screen may stay up (owner, 15 Dec 2026: "make it send right away. i
+                                // shouldn't have to close anything")
+                                sender.send(read.record, &read.picture);
                             }
                         }
                     }

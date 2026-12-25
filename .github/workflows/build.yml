@@ -3,7 +3,7 @@ name: Build
 # An aLogs plug-in ships the standard way (github.com/AniiLogs/aLogs, docs/plugin-makers.md): a GitHub release of this
 # repository whose asset is the plug-in's zip, `<id>-<version>.zip`, with plugin.json at its top.
 #
-# Every PR and push: builds the program (release), lays out plugin.json, the program and page/, and packs them with
+# Every PR and push: builds the program (release), runs its tests, lays out plugin.json, the program and page/, and packs them with
 # aLogs' own plugin-pack (which checks plugin.json first); the zip is kept as the run's artifact. On main, when
 # plugin.json's version has no release yet, it publishes release v<version> with the zip. So: raise "version" in
 # plugin.json, merge to main, and the release is out.
@@ -37,6 +37,9 @@ jobs:
 
       - name: Build
         run: cargo build --release --locked
+
+      - name: Test
+        run: cargo test --release --locked
 
       - name: aLogs' plugin-pack
         run: cargo install --git https://github.com/AniiLogs/aLogs alogs-plugins --bin plugin-pack --root target/tools

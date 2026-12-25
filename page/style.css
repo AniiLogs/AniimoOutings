@@ -1,37 +1,42 @@
-/* aLogs' own colours (crates/alogs-app/ui/app.css :root): the frame sits on aLogs' panel, so the page stays see-through
-   and its cards use aLogs' second panel colour, line and text colours. */
+/* aLogs' own colours: it sends the player's theme and alogs.js sets it here (these are its Night theme, for an aLogs
+   that doesn't send one yet). The frame sits on aLogs' panel, so the page stays see-through. */
 :root {
+  --bg: #0b1215; --bg-2: #10242a; --panel: #121d21; --panel-2: #1a2a2f; --line: #315057;
+  --text: #f4f4e9; --muted: #9bb5b2; --accent: #62d9b3; --accent-2: #2d9d82; --gold: #f4bd4f; --coral: #f48972;
+  --accent-text: #79e5c2; --gold-text: #f4bd4f; --coral-text: #f48972; --on-accent: #08110f;
   color-scheme: dark;
   font-family: "Segoe UI", system-ui, sans-serif;
   font-size: 13px;
-  color: #f4f4e9;
+  color: var(--text);
   background: transparent;
 }
+* { box-sizing: border-box; }
 body { margin: 0; padding: 12px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 body.details { padding: 10px 12px; }
 h1 { font-size: 17px; margin: 0 0 10px; }
 h2 { font-size: 14px; margin: 14px 0 4px; }
-p { color: #9bb5b2; line-height: 1.45; margin: 6px 0; }
-b { color: #f4f4e9; font-weight: 600; }
-.card { background: #1a2a2f; border: 1px solid #315057; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+p { color: var(--muted); line-height: 1.45; margin: 6px 0; }
+b { color: var(--text); font-weight: 600; }
+.card { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
 .card p { margin: 4px 0 0; }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; }
-dt { color: #9bb5b2; }
+dt { color: var(--muted); }
 dd { margin: 0; overflow-wrap: anywhere; }
 button {
-  font: inherit; color: #0b1215; background: #62d9b3; border: 0; border-radius: 8px; padding: 7px 14px; cursor: pointer;
+  font: inherit; color: var(--on-accent); background: var(--accent); border: 0; border-radius: 8px; padding: 7px 14px; cursor: pointer;
 }
 button:disabled { opacity: 0.5; cursor: default; }
 input[type="text"] {
-  font: inherit; color: inherit; background: #0b1215; border: 1px solid #315057; border-radius: 6px; padding: 6px 8px;
+  font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px;
   width: min(360px, 100%);
 }
-input[type="checkbox"] { accent-color: #62d9b3; }
+input[type="checkbox"] { accent-color: var(--accent); }
 label { display: block; margin: 10px 0 4px; }
 label.check { display: flex; align-items: center; gap: 8px; margin: 0; }
-.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: #9bb5b2; }
-.dot.on { background: #62d9b3; }
-.note { font-size: 12px; color: #9bb5b2; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--muted); }
+.dot.on { background: var(--accent); }
+.note { font-size: 12px; color: var(--muted); }
 .note:empty { display: none; }
-ul { color: #9bb5b2; line-height: 1.45; padding-left: 18px; margin: 4px 0; }
+ul { color: var(--muted); line-height: 1.45; padding-left: 18px; margin: 4px 0; }
 li { margin-bottom: 4px; }
