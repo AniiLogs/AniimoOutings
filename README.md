@@ -22,14 +22,12 @@ screen, so that is what this reads.
 
 ## What it reads, writes and sends
 
-- **Reads:** aLogs' shared capture (`Local\aLogs.Capture.v2`) and, while aLogs shares it (General Settings › Account ›
-  "Read the game's saved data on this PC", on by default), aLogs' copy of the game's saved outing rewards (`%LOCALAPPDATA%\aLogs\meter\game-saved.json`: each reward's total from
-  the last trip that brought it, no UID). Never the game's memory, files, registry or network traffic.
+- **Reads:** aLogs' shared capture (`Local\aLogs.Capture.v2`), nothing else. Never the game's memory, files, registry or network
+  traffic.
 - **Writes**, in its own data folder (`%LOCALAPPDATA%\aLogs\plugin-data\aniimo-outings\`): `hosted\status.json` (its state
   and last trip), `outings.log` (places, trips and counts it saw and sent; never a name), and `pending\` (screens waiting to be
   sent while offline; at most 200).
-- **Sends** to `https://aniilogs.app/api/outings`, with no sign-in, a few seconds after the screen is read (once the game has saved all its numbers for the trip, usually under 10 s, 20 s at most; the screen may stay up or be closed): the record above (with the
-  game's saved reward numbers, which changed since before the screen and whether all had come, when aLogs shares them, to check the counts read) and a JPEG of the Trip Rewards
+- **Sends** to `https://aniilogs.app/api/outings`, with no sign-in, as soon as the screen is read: the record above and a JPEG of the Trip Rewards
   screen with everything that isn't the screen's own blacked out (the world behind, name tags, other windows). Never the
   player's name, UID or Discord sign-in. The site keeps a salted hash of the sender's network address only, for its rate
   limit and to keep a trip sent twice once.

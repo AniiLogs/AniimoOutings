@@ -10,7 +10,7 @@
 //! It looks at the game's picture from aLogs' shared capture about once a second, a thin band where the Trip Rewards
 //! screen has its two buttons. When they're there it reads the whole picture: the screen's rows and cards (screen.rs),
 //! its words and numbers (ocr.rs), and, once two looks agree, sends that with a picture of the screen alone (record.rs,
-//! send.rs), once the game has saved all its own numbers for the trip (saved.rs). The same screen is sent once, however long it
+//! send.rs), at once. The same screen is sent once, however long it
 //! stays up. A notice over the game says when a trip was read, and when it was sent
 //! or couldn't be (notice.rs).
 //!
@@ -21,7 +21,6 @@ mod digits;
 mod notice;
 mod ocr;
 mod record;
-mod saved;
 mod screen;
 mod send;
 
@@ -61,47 +60,13 @@ fn main() {
     // count reads differently in a later look
     let mut sent_shapes: Vec<String> = Vec::new();
     let mut gone_since: Option<Instant> = None;
-    // the game's outing rewards (saved.rs) as they were before the screen came up, and the screens read but held until
-    // the game's own numbers for that trip have all come, so they can go with them
-    let clock = Instant::now();
-    let mut saved_before: Option<saved::Rewards> = saved::rewards();
-    let mut last_saved = Instant::now();
-    let mut held: Vec<(Value, alogs_pil::Image)> = Vec::new();
-    let mut wait: Option<saved::Wait> = None; // with `held`, from its first screen on
 
     loop {
         let quit = parent.is_some_and(|pid| !process_alive(pid))
             || take_commands(&hosted).iter().any(|c| c.get("command").and_then(Value::as_str) == Some("quit"));
-        // send what's held by itself, a few seconds after the read, once the game's numbers for the trip have all come
-        // (they start to change about 2-4 s after the screen comes up), at once when there are none to wait for, or now
-        // when quitting. The screen may stay up or be closed meanwhile (owner, 15 Dec 2026: "make it send right away. i
-        // shouldn't have to close anything").
-        if let Some(w) = &mut wait {
-            w.see(clock.elapsed(), saved::rewards());
-        }
-        if quit || wait.as_ref().is_some_and(|w| w.over(clock.elapsed())) {
-            let (numbers, now) = wait.take().map_or((None, None), |w| w.done(clock.elapsed()));
-            for (mut record, picture) in held.drain(..) {
-                if let Some(numbers) = &numbers {
-                    record["game_saved"] = numbers.clone();
-                }
-                sender.send(record, &picture);
-            }
-            if now.is_some() {
-                saved_before = now;
-            }
-        }
         if quit {
             break;
         }
-        // keep "before" fresh while no screen is up or waiting
-        if held.is_empty() && gone_since.is_some() && last_saved.elapsed() > Duration::from_secs(5) {
-            last_saved = Instant::now();
-            if let Some(now) = saved::rewards() {
-                saved_before = Some(now);
-            }
-        }
-
         if last_look.elapsed() >= Duration::from_millis(if candidate.is_some() { 350 } else { 1000 }) {
             last_look = Instant::now();
             match look(&mut probe, &mut whole) {
@@ -160,8 +125,9 @@ fn main() {
                                     ),
                                     notice::GREEN,
                                 );
-                                held.push((read.record, read.picture));
-                                wait.get_or_insert_with(|| saved::Wait::new(clock.elapsed(), saved_before.clone()));
+                                // away at once, while the screen may stay up (owner, 15 Dec 2026: "make it send right away. i
+                                // shouldn't have to close anything")
+                                sender.send(read.record, &read.picture);
                             }
                         }
                     }

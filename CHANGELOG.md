@@ -8,8 +8,8 @@ first; group under **New**, **Improved** and **Fixed**. The build fails when plu
 
 ### Improved
 - **Its Details follow your aLogs theme,** light themes too.
-- **The check against the game's own totals is more reliable:** it now waits until the game has saved all of them. A trip is
-  sent a few seconds later than before, still by itself. You can close the screen as soon as the notice says it was read.
+- **It sends less, and at once:** the reward totals the game saves on your PC are no longer sent along or read. What it reads on the
+  Trip Rewards screen is all it sends.
 
 ## 0.1.4
 
