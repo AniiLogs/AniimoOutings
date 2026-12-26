@@ -4,6 +4,9 @@
 
 use alogs_pil::{Filter, Image, Mode};
 
+/// Light words on this screen are at least this bright (grey, 0-255), most of the time (`read_light`).
+const LIGHT: u8 = 205;
+
 #[cfg(windows)]
 pub struct Ocr {
     engine: windows::Media::Ocr::OcrEngine,
@@ -47,14 +50,26 @@ impl Ocr {
         run().unwrap_or_default().replace(['\t', '\r', '\n'], " ").trim().to_string()
     }
 
-    /// Text in a box of the picture: grey, light text made dark on light (`light_text`), grown to about 60 pixels high
-    /// (Windows OCR reads small text badly), with a margin.
-    pub fn read(&self, img: &Image, (x0, y0, x1, y1): (usize, usize, usize, usize), light_text: bool) -> String {
+    /// The light words in a box of the picture (made dark on light, grown to about 60 pixels high, as Windows OCR reads
+    /// small text badly), read again with darker and lighter cuts until `right` knows them: over a dark world
+    /// the place's name is drawn dimmer (its strokes fell apart at LIGHT, "Par / oldf-" for "RV Park: Rosy Mirelands").
+    /// The first reading when none is right.
+    pub fn read_light(&self, img: &Image, (x0, y0, x1, y1): (usize, usize, usize, usize), right: impl Fn(&str) -> bool) -> String {
         if x1 <= x0 || y1 <= y0 {
             return String::new();
         }
         let part = img.crop_i(x0 as i64, y0 as i64, x1 as i64, y1 as i64).convert(Mode::L);
-        self.grey(&prepare(&part, light_text, 60.0))
+        let mut first = String::new();
+        for light in [LIGHT, 185, 165, 145, 225] {
+            let text = self.grey(&prepare(&part, Some(light), 60.0));
+            if right(&text) {
+                return text;
+            }
+            if first.is_empty() {
+                first = text;
+            }
+        }
+        first
     }
 
     /// Several boxes read as one line (each card's count), joined by a drawn "+": Windows OCR finds no line in single
@@ -63,7 +78,7 @@ impl Ocr {
         let parts: Vec<Image> = boxes
             .iter()
             .filter(|b| b.2 > b.0 && b.3 > b.1)
-            .map(|&(x0, y0, x1, y1)| trim(&prepare(&img.crop_i(x0 as i64, y0 as i64, x1 as i64, y1 as i64).convert(Mode::L), false, height)))
+            .map(|&(x0, y0, x1, y1)| trim(&prepare(&img.crop_i(x0 as i64, y0 as i64, x1 as i64, y1 as i64).convert(Mode::L), None, height)))
             .collect();
         if parts.is_empty() {
             return String::new();
@@ -118,16 +133,15 @@ fn trim(p: &Image) -> Image {
 }
 
 /// Black text on white, about 60 pixels high, with a white margin. The screen's light words (white with a dark edge,
-/// over the blurred world) are the pixels above `LIGHT`; its dark numbers (on the cards' white bands) those below
-/// `DARK`.
-fn prepare(part: &Image, light_text: bool, height: f64) -> Image {
-    const LIGHT: u8 = 205;
+/// over the blurred world) are the pixels above `light`; its dark numbers (on the cards' white bands, no `light`) those
+/// below `DARK`.
+fn prepare(part: &Image, light: Option<u8>, height: f64) -> Image {
     const DARK: u8 = 170;
     let scale = (height / part.height.max(1) as f64).clamp(0.5, 4.0);
     let (w, h) = ((part.width as f64 * scale).round() as usize, (part.height as f64 * scale).round() as usize);
     let mut g = part.resize(w.max(1), h.max(1), Some(Filter::Bicubic));
     for v in g.data.iter_mut() {
-        let text = if light_text { *v >= LIGHT } else { *v < DARK };
+        let text = light.map_or(*v < DARK, |l| *v >= l);
         *v = if text { 0 } else { 255 };
     }
     let m = 16;
@@ -151,7 +165,7 @@ impl Ocr {
     pub fn new() -> Option<Ocr> {
         None
     }
-    pub fn read(&self, _: &Image, _: (usize, usize, usize, usize), _: bool) -> String {
+    pub fn read_light(&self, _: &Image, _: (usize, usize, usize, usize), _: impl Fn(&str) -> bool) -> String {
         String::new()
     }
     pub fn read_line(&self, _: &Image, _: &[(usize, usize, usize, usize)], _: f64) -> String {

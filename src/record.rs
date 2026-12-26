@@ -82,6 +82,17 @@ pub fn is_title(text: &str) -> bool {
     t.contains("tripreward")
 }
 
+/// Is this a place's line, whole ("RV Park: Sunset Shoals")?
+pub fn is_place(text: &str) -> bool {
+    let name = |t: &str| t.chars().filter(|c| c.is_alphabetic()).count() >= 5;
+    !text.contains(" / ") && text.split_once(':').is_some_and(|(a, b)| a.to_lowercase().contains("park") && name(b))
+}
+
+/// Is this the trip's line ("Camping: 20h 0m")?
+pub fn is_trip(text: &str) -> bool {
+    text.split_once(':').is_some_and(|(a, b)| a.chars().filter(|c| c.is_alphabetic()).count() >= 4 && !b.trim().is_empty() && b.split_whitespace().all(|w| w.starts_with(|c: char| c.is_ascii_digit())))
+}
+
 pub struct Read {
     pub title: String,
     pub record: Value,
@@ -90,10 +101,11 @@ pub struct Read {
 
 /// Reads the screen whose `layout` was found. `plugin_version`: plugin.json's.
 pub fn read(img: &Image, l: &Layout, ocr: Option<&Ocr>, digits: &mut Digits, plugin_version: &str) -> Read {
-    let text = |b, light| ocr.map(|o| o.read(img, b, light)).unwrap_or_default();
-    let title = text(screen::title_box(img), true);
-    let place = text(screen::place_box(img), true);
-    let trip = text(screen::trip_box(img), true);
+    let text = |b, right: fn(&str) -> bool| ocr.map(|o| o.read_light(img, b, right)).unwrap_or_default();
+    // the words are looked for in English only: with another OCR language or game language the first reading stays
+    let title = text(screen::title_box(img), is_title);
+    let place = text(screen::place_box(img), is_place);
+    let trip = text(screen::trip_box(img), is_trip);
     // the counts: OCR first; what it read teaches the digits' look, which then reads what it didn't
     let boxes: Vec<Vec<_>> = l.rows.iter().map(|r| r.cards.iter().map(|c| screen::count_box(img, c)).collect()).collect();
     let mut read: Vec<(String, Vec<Option<u32>>)> =
@@ -211,5 +223,12 @@ mod tests {
         assert!(is_title("Trip Rewards"));
         assert!(is_title("Trip  Rewards "));
         assert!(!is_title("Rewards"));
+    }
+
+    #[test]
+    fn place_and_trip() {
+        assert!(is_place("RV Park: Sunset Shoals"));
+        assert!(!is_place("Par / oldf-") && !is_place("") && !is_place("RV Park: S"));
+        assert!(is_trip("Hiking: 6h 0m") && !is_trip("Hiking") && !is_trip("Camping: 20h Ono"));
     }
 }

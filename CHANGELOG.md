@@ -4,6 +4,14 @@ Each `## x.y.z` section is that version's patch notes: aLogs shows them (General
 the build puts them on the GitHub release. Write for players: what is different for them, not how it was done. Newest
 first; group under **New**, **Improved** and **Fixed**. The build fails when plugin.json's version has no section.
 
+## 0.1.6
+
+### Fixed
+- **The RV Park is recognised over a dark background too:** its name could be misread there, and the trip was then sent without
+  its place.
+- **Every reward count is read from the first trip on:** a new install could leave out a count such as 7.
+- **A trip's length is read right:** "20h 0m" could be sent as "20h Ono".
+
 ## 0.1.5
 
 ### Improved
