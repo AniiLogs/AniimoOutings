@@ -10,6 +10,7 @@ first; group under **New**, **Improved** and **Fixed**. The build fails when plu
 - **The RV Park is recognised over a dark background too:** its name could be misread there, and the trip was then sent without
   its place.
 - **Every reward count is read from the first trip on:** a new install could leave out a count such as 7.
+- **A trip's length is read right:** "20h 0m" could be sent as "20h Ono".
 
 ## 0.1.5
 
