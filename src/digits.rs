@@ -168,4 +168,49 @@ mod tests {
         }
         assert!(templates("not json").is_empty() && templates(r#"{"7": ["00"], "x": ["00"]}"#).is_empty());
     }
+
+    /// What a PC learned before the built-in digits came still reads, is still added to, and stays its own file.
+    #[test]
+    fn learned_beside_built_in() {
+        // a count box: the digits' pictures side by side on white
+        let row = |pics: &[&Vec<u8>]| {
+            let mut img = Image::new(Mode::L, pics.len() * (W + 6) + 6, H + 4, &[255]);
+            for (i, p) in pics.iter().enumerate() {
+                let mut one = Image::new(Mode::L, W, H, &[255]);
+                one.data.copy_from_slice(p);
+                img.paste(&one, (6 + i * (W + 6)) as i64, 2);
+            }
+            let b = (0, 0, img.width, img.height);
+            (img, b)
+        };
+        let known = templates(BUILT_IN);
+        let built_in = |c: char| &known.iter().find(|k| k.0 == c).unwrap().1;
+        // looks no built-in digit has, so only the PC's own file can name them
+        let own_7 = vec![0u8; W * H];
+        let own_4: Vec<u8> = (0..W * H).map(|i| if i / W % 6 < 3 || i % W == 0 { 0 } else { 255 }).collect();
+
+        let dir = std::env::temp_dir().join(format!("outings-digits-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let hex: String = own_7.iter().map(|x| format!("{x:02x}")).collect();
+        std::fs::write(dir.join("digits.json"), format!(r#"{{"7": ["{hex}"]}}"#)).unwrap();
+
+        let mut d = Digits::load(Some(&dir));
+        let (img, b) = row(&[&own_7, built_in('9'), built_in('0')]);
+        assert_eq!(d.read(&img, b), Some(790));
+        assert_eq!(Digits::load(None).read(&img, b), None);
+        for c in '0'..='9' {
+            let (img, b) = row(&[built_in(c)]);
+            assert_eq!(d.read(&img, b), c.to_digit(10), "{c}");
+        }
+
+        let (img, b) = row(&[&own_4]);
+        assert_eq!(d.read(&img, b), None);
+        d.learn(&img, b, 4);
+        d.save();
+        let d = Digits::load(Some(&dir));
+        assert_eq!(d.known.len(), 2, "the file keeps what was learned, not the built-in digits");
+        let (img, b) = row(&[&own_4, &own_7, built_in('2')]);
+        assert_eq!(d.read(&img, b), Some(472));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }
