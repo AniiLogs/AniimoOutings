@@ -1,7 +1,7 @@
 {
   "id": "aniimo-outings",
   "name": "Aniimo Outings",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "icon": null,
   "page": "page/index.html",
   "settings": "page/settings.html",

@@ -3,7 +3,7 @@
 # Sanctum Helper's do: move the pin to pick up their changes.
 [package]
 name = "aniimo-outings"   # the program is aniimo-outings.exe (plugin.json's "exe")
-version = "0.1.2"         # the plug-in's version is plugin.json's; this one needn't follow it
+version = "0.1.6"         # the plug-in's version is plugin.json's; this one needn't follow it
 edition = "2024"
 publish = false
 license = "MIT"

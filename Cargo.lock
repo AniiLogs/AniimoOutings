@@ -30,7 +30,7 @@ dependencies = [
 
 [[package]]
 name = "aniimo-outings"
-version = "0.1.2"
+version = "0.1.6"
 dependencies = [
  "alogs-capture",
  "alogs-pil",
